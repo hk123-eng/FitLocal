@@ -1,0 +1,60 @@
+name: iOS build
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Xcode version
+        run: xcodebuild -version
+
+      - name: Build and run unit tests (iOS Simulator)
+        run: |
+          set -o pipefail
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          print(next(d["udid"] for runtime, ds in devices.items() if "iOS" in runtime for d in ds if d["name"].startswith("iPhone")))
+          ')
+          echo "Simulator: $UDID"
+          xcodebuild test -project FitLocal.xcodeproj -scheme FitLocal \
+            -destination "id=$UDID" CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | grep -E "error:|warning: .*FitLocal|Test Case .*failed|Executed|TEST (SUCCEEDED|FAILED)|BUILD (SUCCEEDED|FAILED)"
+
+      - name: Build unsigned IPA for sideloading
+        run: |
+          set -o pipefail
+          xcodebuild build -project FitLocal.xcodeproj -scheme FitLocal -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" 2>&1 | tee ipa.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)"
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/FitLocal.app Payload/
+          zip -qry FitLocal.ipa Payload
+          ls -lh FitLocal.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: FitLocal-ipa
+          path: FitLocal.ipa
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            test.log
+            ipa.log
+          if-no-files-found: ignore
