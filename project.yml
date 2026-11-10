@@ -42,12 +42,25 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: com.hk123eng.fitlocal.tests
+  FitLocalUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: FitLocalUITests
+    dependencies:
+      - target: FitLocal
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.hk123eng.fitlocal.uitests
 schemes:
   FitLocal:
     build:
       targets:
         FitLocal: all
         FitLocalTests: [test]
+        FitLocalUITests: [test]
     test:
       targets:
         - FitLocalTests
+        - FitLocalUITests

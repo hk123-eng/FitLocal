@@ -29,8 +29,37 @@ jobs:
           print(next(d["udid"] for runtime, ds in devices.items() if "iOS" in runtime for d in ds if d["name"].startswith("iPhone")))
           ')
           echo "Simulator: $UDID"
-          xcodebuild test -project FitLocal.xcodeproj -scheme FitLocal \
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+          xcodebuild test -project FitLocal.xcodeproj -scheme FitLocal -only-testing:FitLocalTests \
             -destination "id=$UDID" CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | grep -E "error:|warning: .*FitLocal|Test Case .*failed|Executed|TEST (SUCCEEDED|FAILED)|BUILD (SUCCEEDED|FAILED)"
+
+      - name: Screenshots (UI test in Simulator)
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          # Fresh app state so the first-launch screens appear.
+          xcrun simctl boot "$SIM_UDID" || true
+          xcrun simctl uninstall "$SIM_UDID" com.hk123eng.fitlocal || true
+          rm -rf "$HOME/fitlocal-screens"
+          xcodebuild test -project FitLocal.xcodeproj -scheme FitLocal -only-testing:FitLocalUITests \
+            -destination "id=$SIM_UDID" -resultBundlePath ui.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 \
+            | tee ui.log | grep -E "error:|failed|Executed|TEST (SUCCEEDED|FAILED)"
+      - name: Collect screenshots
+        if: always()
+        run: |
+          mkdir -p screens
+          cp "$HOME"/fitlocal-screens/*.png screens/ 2>/dev/null || true
+          if [ -z "$(ls screens)" ] && [ -d ui.xcresult ]; then
+            xcrun xcresulttool export attachments --path ui.xcresult --output-path screens || true
+          fi
+          ls -l screens
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screens
+          if-no-files-found: warn
 
       - name: Build unsigned IPA for sideloading
         run: |
@@ -56,5 +85,6 @@ jobs:
           name: build-logs
           path: |
             test.log
+            ui.log
             ipa.log
           if-no-files-found: ignore
