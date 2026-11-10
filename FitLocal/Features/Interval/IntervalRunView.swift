@@ -70,7 +70,9 @@ struct IntervalRunView: View {
             Text(model.currentPhase?.kind.label.uppercased() ?? "DONE")
                 .font(.headline)
                 .foregroundStyle(phaseColor)
-            Text(model.currentPhase?.label ?? "")
+            // Station/recovery name; blank when it would just repeat the phase type
+            // (a space keeps the layout from jumping between phases).
+            Text(phaseSubtitle)
                 .font(.title.bold())
                 .multilineTextAlignment(.center)
 
@@ -162,6 +164,12 @@ struct IntervalRunView: View {
     private var phaseProgress: Double {
         guard let phase = model.currentPhase, phase.duration > 0 else { return 1 }
         return min(1, max(0, model.snapshot.phaseElapsed / phase.duration))
+    }
+
+    private var phaseSubtitle: String {
+        guard let phase = model.currentPhase,
+              phase.label.caseInsensitiveCompare(phase.kind.label) != .orderedSame else { return " " }
+        return phase.label
     }
 
     private var roundText: String {

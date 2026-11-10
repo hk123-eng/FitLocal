@@ -93,6 +93,7 @@ struct SetRow: View {
                     }
                 }
                 .pickerStyle(.menu)
+                .labelsHidden()
             }
             if loggedSet.weightKg > 0 && loggedSet.reps > 0 {
                 let oneRM = StrengthMath.estimated1RM(weight: loggedSet.weightKg, reps: loggedSet.reps, rpe: loggedSet.rpe)
