@@ -2,7 +2,7 @@
 
 A local-only SwiftUI fitness app for iOS 17+. It has no backend, no network calls, no accounts, no analytics and no third-party packages.
 
-Code: https://github.com/hk123-eng/FitLocal (private)
+Code: https://github.com/hk123-eng/FitLocal
 
 ## Build status
 
